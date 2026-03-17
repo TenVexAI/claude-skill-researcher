@@ -22,6 +22,10 @@ export const api = {
   skills: {
     list: () => request<any[]>('/skills'),
     get: (name: string) => request<any>(`/skills/${name}`),
+    folders: () => request<any[]>('/skills/folders'),
+    loadFolder: (path: string) => request<any>('/skills/load-folder', {
+      method: 'POST', body: JSON.stringify({ path }),
+    }),
   },
   research: {
     generate: (data: { skill_content: string; eval_criteria: string[]; hints?: string[] }) =>

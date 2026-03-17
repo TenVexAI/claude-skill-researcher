@@ -8,7 +8,8 @@ class SkillMutator:
         self.model = model
 
     async def mutate(self, current_skill: str, research_program: str,
-                     history: list[dict], hints: list[str] | None = None) -> dict:
+                     history: list[dict], hints: list[str] | None = None,
+                     asset_context: str = "") -> dict:
         history_text = self._format_history(history)
         hints_text = "\n".join(f"- {h}" for h in (hints or []))
 
@@ -18,6 +19,8 @@ class SkillMutator:
 ```markdown
 {current_skill}
 ```
+
+{asset_context}
 
 **Research Program:**
 {research_program}

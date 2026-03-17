@@ -1,23 +1,62 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, X, FolderOpen, Info } from 'lucide-react'
+import { Plus, X, FolderOpen, Info, Cpu, FileText, RefreshCw } from 'lucide-react'
 import { api } from '../api/client'
+
+const CLAUDE_MODELS = [
+  { id: 'claude-opus-4-6', label: 'Opus 4.6', desc: 'Most capable, highest cost' },
+  { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6', desc: 'Best balance of speed and quality' },
+  { id: 'claude-haiku-4-5', label: 'Haiku 4.5', desc: 'Fastest, lowest cost' },
+]
 
 export default function Setup() {
   const navigate = useNavigate()
-  const [skillPath, setSkillPath] = useState('')
+
+  // Skill source
+  const [sourceMode, setSourceMode] = useState<'folder' | 'paste'>('folder')
+  const [skillFolders, setSkillFolders] = useState<any[]>([])
+  const [selectedFolder, setSelectedFolder] = useState<any>(null)
+  const [folderPath, setFolderPath] = useState('')
   const [skillContent, setSkillContent] = useState('')
-  const [assetPaths, setAssetPaths] = useState<string[]>([])
-  const [newAssetPath, setNewAssetPath] = useState('')
+  const [loadedAssets, setLoadedAssets] = useState<Record<string, string>>({})
+  const [loadingFolder, setLoadingFolder] = useState(false)
+
+  // Eval config
   const [criteria, setCriteria] = useState([
     { name: 'accuracy', weight: 3, description: 'Does the output correctly accomplish the task?' },
     { name: 'conciseness', weight: 2, description: 'Is the output focused without unnecessary verbosity?' },
   ])
   const [hints, setHints] = useState('')
   const [testWeight, setTestWeight] = useState(50)
+
+  // Model selection
+  const [modelMutation, setModelMutation] = useState('claude-sonnet-4-6')
+  const [modelJudge, setModelJudge] = useState('claude-sonnet-4-6')
+  const [modelResearch, setModelResearch] = useState('claude-sonnet-4-6')
+
+  // Research program
   const [researchProgram, setResearchProgram] = useState('')
   const [generating, setGenerating] = useState(false)
   const [step, setStep] = useState<'config' | 'program'>('config')
+
+  useEffect(() => {
+    api.skills.folders().then(setSkillFolders).catch(() => {})
+  }, [])
+
+  const loadFolder = async (path: string) => {
+    setLoadingFolder(true)
+    try {
+      const result = await api.skills.loadFolder(path)
+      setSelectedFolder(result)
+      setSkillContent(result.skill_content)
+      setLoadedAssets(result.assets || {})
+      setFolderPath(path)
+    } catch (err) {
+      console.error('Failed to load skill folder:', err)
+    } finally {
+      setLoadingFolder(false)
+    }
+  }
 
   const handleGenerateProgram = async () => {
     setGenerating(true)
@@ -38,12 +77,12 @@ export default function Setup() {
 
   const handleStart = async () => {
     const exp = await api.experiments.create({
-      skill_path: skillPath,
+      skill_path: folderPath || 'paste',
       config: {
         test_weight: testWeight / 100,
         judge_weight: 1 - testWeight / 100,
         criteria,
-        asset_paths: assetPaths,
+        models: { mutation: modelMutation, judge: modelJudge, research: modelResearch },
       },
     })
     navigate(`/run?id=${exp.id}`)
@@ -54,14 +93,6 @@ export default function Setup() {
     setCriteria(criteria.map((c, i) => i === idx ? { ...c, [field]: value } : c))
   const removeCriterion = (idx: number) => setCriteria(criteria.filter((_, i) => i !== idx))
 
-  const addAssetPath = () => {
-    if (newAssetPath.trim() && !assetPaths.includes(newAssetPath.trim())) {
-      setAssetPaths([...assetPaths, newAssetPath.trim()])
-      setNewAssetPath('')
-    }
-  }
-  const removeAssetPath = (idx: number) => setAssetPaths(assetPaths.filter((_, i) => i !== idx))
-
   const totalWeight = criteria.reduce((sum, c) => sum + c.weight, 0)
 
   return (
@@ -70,51 +101,131 @@ export default function Setup() {
 
       {step === 'config' && (
         <div className="space-y-6">
-          {/* Skill File */}
+          {/* Skill Source */}
           <section className="bg-gray-900 border border-gray-800 rounded-lg p-5">
-            <h3 className="text-sm font-medium text-gray-300 mb-3">Skill File</h3>
-            <input type="text" value={skillPath} onChange={e => setSkillPath(e.target.value)}
-              placeholder="Path to .md skill file"
-              className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white placeholder-gray-500" />
-            <textarea value={skillContent} onChange={e => setSkillContent(e.target.value)}
-              placeholder="Paste skill content here (or load from path above)" rows={8}
-              className="w-full mt-3 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white placeholder-gray-500 font-mono" />
-          </section>
-
-          {/* Skill Assets */}
-          <section className="bg-gray-900 border border-gray-800 rounded-lg p-5">
-            <div className="flex items-center gap-2 mb-1">
-              <FolderOpen size={14} className="text-gray-400" />
-              <h3 className="text-sm font-medium text-gray-300">Skill Assets</h3>
-              <span className="text-xs text-gray-600">(optional)</span>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-medium text-gray-300">Skill Source</h3>
+              <div className="flex gap-1 bg-gray-800 rounded-lg p-0.5">
+                <button onClick={() => setSourceMode('folder')}
+                  className={`px-3 py-1 rounded text-xs transition-colors ${sourceMode === 'folder' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
+                  Skill Folder
+                </button>
+                <button onClick={() => setSourceMode('paste')}
+                  className={`px-3 py-1 rounded text-xs transition-colors ${sourceMode === 'paste' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
+                  Paste Content
+                </button>
+              </div>
             </div>
-            <p className="text-xs text-gray-500 mb-3">
-              If your skill references external scripts, templates, or documentation folders,
-              add their paths here. These directories will be included as context during mutation
-              so the researcher understands the full skill ecosystem.
-            </p>
-            {assetPaths.length > 0 && (
-              <div className="space-y-2 mb-3">
-                {assetPaths.map((p, i) => (
-                  <div key={i} className="flex items-center gap-2 bg-gray-800/50 rounded px-3 py-1.5">
-                    <FolderOpen size={12} className="text-gray-500 flex-shrink-0" />
-                    <span className="text-sm text-gray-300 flex-1 font-mono truncate">{p}</span>
-                    <button onClick={() => removeAssetPath(i)} className="text-gray-600 hover:text-red-400">
-                      <X size={14} />
-                    </button>
+
+            {sourceMode === 'folder' && (
+              <div>
+                <p className="text-xs text-gray-500 mb-3">
+                  Point to a skill folder containing <code className="text-gray-400">SKILL.md</code> and any supporting files
+                  (scripts, templates, docs). The folder name is the skill name.
+                </p>
+
+                {/* Available folders */}
+                {skillFolders.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-gray-600 mb-2">Available skill folders:</p>
+                    <div className="space-y-1">
+                      {skillFolders.map(f => (
+                        <button key={f.path} onClick={() => loadFolder(f.path)}
+                          className={`flex items-center gap-2 w-full text-left px-3 py-2 rounded text-sm transition-colors ${
+                            folderPath === f.path ? 'bg-blue-600/20 text-blue-400 border border-blue-600/30' : 'bg-gray-800/50 text-gray-300 hover:bg-gray-800'
+                          }`}>
+                          <FolderOpen size={14} className="flex-shrink-0" />
+                          <span className="font-medium">{f.name}</span>
+                          {f.asset_count > 0 && (
+                            <span className="text-xs text-gray-500">{f.asset_count} asset{f.asset_count !== 1 ? 's' : ''}</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                ))}
+                )}
+
+                {/* Manual path input */}
+                <div className="flex gap-2">
+                  <input value={folderPath} onChange={e => setFolderPath(e.target.value)}
+                    placeholder="Path to skill folder (containing SKILL.md)"
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white placeholder-gray-500 font-mono" />
+                  <button onClick={() => loadFolder(folderPath)} disabled={!folderPath.trim() || loadingFolder}
+                    className="flex items-center gap-1.5 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-400 rounded text-sm transition-colors">
+                    {loadingFolder ? <RefreshCw size={14} className="animate-spin" /> : <FolderOpen size={14} />}
+                    Load
+                  </button>
+                </div>
+
+                {/* Loaded folder info */}
+                {selectedFolder && (
+                  <div className="mt-3 bg-gray-800/50 rounded-lg p-3 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <FileText size={14} className="text-green-400" />
+                      <span className="text-sm text-white font-medium">{selectedFolder.name}</span>
+                      <span className="text-xs text-gray-500">loaded</span>
+                    </div>
+                    {Object.keys(loadedAssets).length > 0 && (
+                      <div>
+                        <p className="text-xs text-gray-500 mb-1">Supporting files ({Object.keys(loadedAssets).length}):</p>
+                        <div className="flex flex-wrap gap-1">
+                          {Object.keys(loadedAssets).map(path => (
+                            <span key={path} className="text-xs bg-gray-700 text-gray-400 px-2 py-0.5 rounded font-mono">
+                              {path}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-xs text-gray-600 mt-2">
+                          These files will be included as context during research so the AI understands what your skill references.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
-            <div className="flex gap-2">
-              <input value={newAssetPath} onChange={e => setNewAssetPath(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && addAssetPath()}
-                placeholder="Path to scripts/, docs/, or other supporting files"
-                className="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-white placeholder-gray-500 font-mono" />
-              <button onClick={addAssetPath} disabled={!newAssetPath.trim()}
-                className="flex items-center gap-1 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-400 rounded text-sm transition-colors">
-                <Plus size={14} /> Add
-              </button>
+
+            {sourceMode === 'paste' && (
+              <div>
+                <p className="text-xs text-gray-500 mb-3">
+                  Paste your SKILL.md content directly. Note: supporting files won't be available as context.
+                </p>
+                <textarea value={skillContent} onChange={e => setSkillContent(e.target.value)}
+                  placeholder={"---\nname: my-skill\ndescription: ...\n---\n\nYour skill prompt here..."} rows={10}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white placeholder-gray-500 font-mono" />
+              </div>
+            )}
+          </section>
+
+          {/* Model Selection */}
+          <section className="bg-gray-900 border border-gray-800 rounded-lg p-5">
+            <div className="flex items-center gap-2 mb-2">
+              <Cpu size={14} className="text-gray-400" />
+              <h3 className="text-sm font-medium text-gray-300">Model Selection</h3>
+            </div>
+            <p className="text-xs text-gray-500 mb-4">
+              Choose which Claude model to use for each task. Use faster models for high-volume tasks (judging)
+              and more capable models for complex tasks (mutations, research planning).
+            </p>
+            <div className="space-y-3">
+              <ModelSelect
+                label="Skill Mutations"
+                description="Proposes changes to improve the skill each iteration"
+                value={modelMutation}
+                onChange={setModelMutation}
+              />
+              <ModelSelect
+                label="LLM Judge"
+                description="Scores skill outputs on your criteria (called many times per iteration)"
+                value={modelJudge}
+                onChange={setModelJudge}
+              />
+              <ModelSelect
+                label="Research Program"
+                description="Generates the exploration strategy and ADAPT adjustments"
+                value={modelResearch}
+                onChange={setModelResearch}
+              />
             </div>
           </section>
 
@@ -172,8 +283,8 @@ export default function Setup() {
 
             {criteria.length > 0 && (
               <p className="text-xs text-gray-600 mt-5">
-                Weights are relative: a criterion with weight 3 has {totalWeight > 0 ? `${Math.round((3 / totalWeight) * 100)}%` : '—'} influence
-                vs. weight 1 at {totalWeight > 0 ? `${Math.round((1 / totalWeight) * 100)}%` : '—'}.
+                Weights are relative: a criterion with weight 3 has {totalWeight > 0 ? `${Math.round((3 / totalWeight) * 100)}%` : '--'} influence
+                vs. weight 1 at {totalWeight > 0 ? `${Math.round((1 / totalWeight) * 100)}%` : '--'}.
               </p>
             )}
           </section>
@@ -222,6 +333,25 @@ export default function Setup() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function ModelSelect({ label, description, value, onChange }: {
+  label: string; description: string; value: string; onChange: (v: string) => void
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm text-gray-300">{label}</p>
+        <p className="text-xs text-gray-600">{description}</p>
+      </div>
+      <select value={value} onChange={e => onChange(e.target.value)}
+        className="bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white w-44">
+        {CLAUDE_MODELS.map(m => (
+          <option key={m.id} value={m.id}>{m.label} — {m.desc}</option>
+        ))}
+      </select>
     </div>
   )
 }
