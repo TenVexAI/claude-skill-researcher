@@ -65,6 +65,11 @@ export default function Home() {
                       Best: {(exp.best_score * 100).toFixed(1)}%
                     </p>
                   )}
+                  {exp.total_cost > 0 && (
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Cost: ${exp.total_cost < 0.01 ? exp.total_cost.toFixed(4) : exp.total_cost.toFixed(2)}
+                    </p>
+                  )}
                 </div>
               </div>
             </Link>

@@ -1,5 +1,6 @@
 import re
 from anthropic import AsyncAnthropic
+from backend.engine.cost import estimate_cost
 
 
 class SkillMutator:
@@ -42,8 +43,11 @@ Return the full skill content (with frontmatter if present) in a ```markdown cod
             model=self.model, max_tokens=4096,
             messages=[{"role": "user", "content": prompt}],
         )
+        cost = estimate_cost(response)
         text = response.content[0].text
-        return self._parse_response(text)
+        result = self._parse_response(text)
+        result["cost"] = cost
+        return result
 
     def _format_history(self, history: list[dict]) -> str:
         if not history:

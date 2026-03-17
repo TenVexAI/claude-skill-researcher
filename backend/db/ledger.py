@@ -20,6 +20,7 @@ class Ledger:
                 status TEXT NOT NULL DEFAULT 'setup',
                 best_score REAL,
                 best_iteration INTEGER,
+                total_cost REAL DEFAULT 0.0,
                 config TEXT DEFAULT '{}',
                 created_at TEXT NOT NULL
             );
@@ -34,6 +35,7 @@ class Ledger:
                 judge_score REAL NOT NULL,
                 decision TEXT NOT NULL,
                 reasoning TEXT NOT NULL,
+                cost REAL DEFAULT 0.0,
                 judge_details TEXT DEFAULT '{}',
                 test_details TEXT DEFAULT '{}',
                 timestamp TEXT NOT NULL
@@ -67,7 +69,7 @@ class Ledger:
         return [dict(r) for r in rows]
 
     async def update_experiment(self, exp_id: str, **kwargs):
-        valid_fields = {"status", "best_score", "best_iteration"}
+        valid_fields = {"status", "best_score", "best_iteration", "total_cost"}
         updates = {k: v for k, v in kwargs.items() if k in valid_fields}
         if not updates:
             return
@@ -76,10 +78,19 @@ class Ledger:
         await self._db.execute(f"UPDATE experiments SET {set_clause} WHERE id = ?", values)
         await self._db.commit()
 
+    async def add_cost(self, exp_id: str, cost: float):
+        """Atomically add cost to experiment total."""
+        await self._db.execute(
+            "UPDATE experiments SET total_cost = COALESCE(total_cost, 0) + ? WHERE id = ?",
+            (cost, exp_id),
+        )
+        await self._db.commit()
+
     async def log_iteration(self, experiment_id: str, number: int,
                             mutation_description: str, skill_diff: str,
                             composite_score: float, test_score: float,
                             judge_score: float, decision, reasoning: str,
+                            cost: float = 0.0,
                             judge_details: dict | None = None,
                             test_details: dict | None = None):
         decision_str = decision.value if hasattr(decision, "value") else str(decision)
@@ -87,11 +98,11 @@ class Ledger:
             """INSERT INTO iterations
                (experiment_id, number, mutation_description, skill_diff,
                 composite_score, test_score, judge_score, decision, reasoning,
-                judge_details, test_details, timestamp)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                cost, judge_details, test_details, timestamp)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (experiment_id, number, mutation_description, skill_diff,
              composite_score, test_score, judge_score, decision_str, reasoning,
-             json.dumps(judge_details or {}), json.dumps(test_details or {}),
+             cost, json.dumps(judge_details or {}), json.dumps(test_details or {}),
              datetime.utcnow().isoformat()),
         )
         await self._db.commit()

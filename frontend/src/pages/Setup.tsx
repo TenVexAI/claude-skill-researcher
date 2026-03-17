@@ -34,6 +34,10 @@ export default function Setup() {
   const [modelJudge, setModelJudge] = useState('claude-sonnet-4-6')
   const [modelResearch, setModelResearch] = useState('claude-sonnet-4-6')
 
+  // Cost limit
+  const [maxCost, setMaxCost] = useState('')
+  const [maxIterations, setMaxIterations] = useState('50')
+
   // Research program
   const [researchProgram, setResearchProgram] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -83,6 +87,8 @@ export default function Setup() {
         judge_weight: 1 - testWeight / 100,
         criteria,
         models: { mutation: modelMutation, judge: modelJudge, research: modelResearch },
+        max_cost: maxCost ? parseFloat(maxCost) : 0,
+        max_iterations: maxIterations ? parseInt(maxIterations) : 50,
       },
     })
     navigate(`/run?id=${exp.id}`)
@@ -299,6 +305,32 @@ export default function Setup() {
               <span className="text-sm text-gray-400 w-24">Tests: {testWeight}%</span>
               <input type="range" min={0} max={100} value={testWeight} onChange={e => setTestWeight(Number(e.target.value))} className="flex-1" />
               <span className="text-sm text-gray-400 w-24">Judge: {100 - testWeight}%</span>
+            </div>
+          </section>
+
+          {/* Stop Conditions */}
+          <section className="bg-gray-900 border border-gray-800 rounded-lg p-5">
+            <h3 className="text-sm font-medium text-gray-300 mb-2">Stop Conditions</h3>
+            <p className="text-xs text-gray-500 mb-3">
+              The experiment stops when any of these limits is reached, or when you manually stop it.
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Max iterations</label>
+                <input type="number" value={maxIterations} onChange={e => setMaxIterations(e.target.value)}
+                  min={1} max={1000} placeholder="50"
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-white" />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Max cost (USD)</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1.5 text-gray-500 text-sm">$</span>
+                  <input type="number" value={maxCost} onChange={e => setMaxCost(e.target.value)}
+                    min={0} step={0.5} placeholder="No limit"
+                    className="w-full bg-gray-800 border border-gray-700 rounded pl-7 pr-3 py-1.5 text-sm text-white placeholder-gray-600" />
+                </div>
+                <p className="text-xs text-gray-600 mt-1">Leave empty for no cost limit</p>
+              </div>
             </div>
           </section>
 

@@ -6,6 +6,7 @@ import ScoreChart from '../components/ScoreChart'
 import EvalBreakdown from '../components/EvalBreakdown'
 import Controls from '../components/Controls'
 import SkillDiff from '../components/SkillDiff'
+import CostTracker from '../components/CostTracker'
 
 export default function LiveRun() {
   const [params] = useSearchParams()
@@ -14,15 +15,29 @@ export default function LiveRun() {
   const { events } = useWebSocket()
   const [logs, setLogs] = useState<string[]>([])
   const [status, setStatus] = useState('setup')
+  const [totalCost, setTotalCost] = useState(0)
+  const [iterationCost, setIterationCost] = useState(0)
+
+  const config = experiment?.config ? JSON.parse(experiment.config) : {}
+  const maxCost = config.max_cost || 0
 
   useEffect(() => {
     const latest = events[events.length - 1]
     if (!latest || latest.experiment_id !== expId) return
     if (latest.type === 'status') setStatus(latest.status)
-    if (latest.type === 'iteration_complete') refresh()
+    if (latest.type === 'iteration_complete') {
+      refresh()
+      if (latest.total_cost != null) setTotalCost(latest.total_cost)
+      if (latest.iteration_cost != null) setIterationCost(latest.iteration_cost)
+    }
     if (latest.type === 'log' || latest.type === 'adapt')
       setLogs(prev => [...prev.slice(-50), latest.message || latest.analysis || JSON.stringify(latest)])
   }, [events, expId, refresh])
+
+  // Sync cost from experiment data on load
+  useEffect(() => {
+    if (experiment?.total_cost) setTotalCost(experiment.total_cost)
+  }, [experiment])
 
   const latestIteration = iterations[iterations.length - 1]
 
@@ -35,15 +50,18 @@ export default function LiveRun() {
         {experiment && <span className="text-gray-500 text-base ml-3">{experiment.skill_path}</span>}
       </h2>
       <Controls status={status} iteration={iterations.length}
-        maxIterations={experiment?.config ? JSON.parse(experiment.config).max_iterations || 50 : 50} />
-      <div className="grid grid-cols-2 gap-4">
-        <ScoreChart iterations={iterations} bestScore={experiment?.best_score} />
-        {latestIteration && (
-          <EvalBreakdown testScore={latestIteration.test_score} judgeScore={latestIteration.judge_score}
-            compositeScore={latestIteration.composite_score}
-            judgeDetails={latestIteration.judge_details ? JSON.parse(latestIteration.judge_details) : {}} />
-        )}
+        maxIterations={config.max_iterations || 50} />
+      <div className="grid grid-cols-3 gap-4">
+        <div className="col-span-2">
+          <ScoreChart iterations={iterations} bestScore={experiment?.best_score} />
+        </div>
+        <CostTracker totalCost={totalCost} iterationCost={iterationCost} maxCost={maxCost} />
       </div>
+      {latestIteration && (
+        <EvalBreakdown testScore={latestIteration.test_score} judgeScore={latestIteration.judge_score}
+          compositeScore={latestIteration.composite_score}
+          judgeDetails={latestIteration.judge_details ? JSON.parse(latestIteration.judge_details) : {}} />
+      )}
       {latestIteration && (
         <SkillDiff oldContent={latestIteration.skill_diff || ''} newContent={latestIteration.mutation_description || ''}
           title={`Iteration ${latestIteration.number}: ${latestIteration.mutation_description}`} />

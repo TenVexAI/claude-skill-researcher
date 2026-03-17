@@ -26,6 +26,8 @@ class LoopState:
     stopped: bool = False
     plateau_count: int = 0
     plateau_threshold: int = 10
+    max_cost: float = 0.0  # 0 = no limit
+    total_cost: float = 0.0
     history: list[dict] = field(default_factory=list)
     hints: list[str] = field(default_factory=list)
 
@@ -75,8 +77,16 @@ class ResearchLoop:
                 await emit({"type": "status", "status": "paused", "experiment_id": state.experiment_id})
                 break
 
+            # Check max cost before starting iteration
+            if state.max_cost > 0 and state.total_cost >= state.max_cost:
+                await emit({"type": "status", "status": "cost_limit",
+                            "experiment_id": state.experiment_id,
+                            "message": f"Cost limit ${state.max_cost:.2f} reached (spent ${state.total_cost:.4f})"})
+                break
+
             state.current_iteration += 1
             iteration_num = state.current_iteration
+            iteration_cost = 0.0
 
             # 1. MUTATE
             await emit({"type": "iteration", "phase": "mutating", "iteration": iteration_num,
@@ -87,6 +97,7 @@ class ResearchLoop:
                 history=state.history,
                 hints=state.hints if state.hints else None,
             )
+            iteration_cost += mutation.get("cost", 0.0)
 
             # 2. EXECUTE + 3. EVALUATE
             await emit({"type": "iteration", "phase": "evaluating", "iteration": iteration_num,
@@ -104,6 +115,11 @@ class ResearchLoop:
                     "composite_score": 0.5, "test_score": 0.5,
                     "judge_score": 5.0, "test_details": {}, "judge_details": {},
                 }
+            iteration_cost += eval_result.get("judge_details", {}).get("cost", 0.0)
+
+            # Update running cost
+            state.total_cost += iteration_cost
+            await self.ledger.add_cost(state.experiment_id, iteration_cost)
 
             # 4. DECIDE
             await emit({"type": "iteration", "phase": "deciding", "iteration": iteration_num,
@@ -152,6 +168,7 @@ class ResearchLoop:
                 judge_score=eval_result["judge_score"],
                 decision=decision,
                 reasoning=reasoning,
+                cost=iteration_cost,
                 judge_details=eval_result.get("judge_details"),
                 test_details=eval_result.get("test_details"),
             )
@@ -171,6 +188,8 @@ class ResearchLoop:
                 "best_score": state.best_score,
                 "decision": decision.value,
                 "description": mutation["description"],
+                "iteration_cost": iteration_cost,
+                "total_cost": state.total_cost,
             })
 
             # 6. ADAPT
