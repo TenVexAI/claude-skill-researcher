@@ -1,11 +1,14 @@
 import { Link, useLocation } from 'react-router-dom'
+import { Home, Settings, Play, Clock, Library, HelpCircle } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
-const navItems = [
-  { path: '/', label: 'Home', icon: '\u2302' },
-  { path: '/setup', label: 'Setup', icon: '\u2699' },
-  { path: '/run', label: 'Live Run', icon: '\u25B6' },
-  { path: '/history', label: 'History', icon: '\u25F7' },
-  { path: '/library', label: 'Library', icon: '\u2630' },
+const navItems: Array<{ path: string; label: string; icon: LucideIcon }> = [
+  { path: '/', label: 'Home', icon: Home },
+  { path: '/setup', label: 'Setup', icon: Settings },
+  { path: '/run', label: 'Live Run', icon: Play },
+  { path: '/history', label: 'History', icon: Clock },
+  { path: '/library', label: 'Library', icon: Library },
+  { path: '/guide', label: 'How to Use', icon: HelpCircle },
 ]
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -29,7 +32,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
               }`}
             >
-              <span>{item.icon}</span>
+              <item.icon size={16} />
               {item.label}
             </Link>
           ))}

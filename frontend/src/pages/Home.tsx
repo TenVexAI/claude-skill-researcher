@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Plus, FlaskConical } from 'lucide-react'
 import { api } from '../api/client'
 
 export default function Home() {
@@ -22,9 +23,9 @@ export default function Home() {
         </div>
         <Link
           to="/setup"
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors"
         >
-          New Research
+          <Plus size={16} /> New Research
         </Link>
       </div>
 
@@ -32,8 +33,10 @@ export default function Home() {
         <p className="text-gray-500">Loading...</p>
       ) : experiments.length === 0 ? (
         <div className="text-center py-20 text-gray-600">
+          <FlaskConical size={40} className="mx-auto mb-4 text-gray-700" />
           <p className="text-lg mb-2">No experiments yet</p>
-          <p className="text-sm">Start a new research project to improve a skill</p>
+          <p className="text-sm mb-4">Start a new research project to improve a skill</p>
+          <Link to="/guide" className="text-sm text-blue-400 hover:text-blue-300">Learn how to get started</Link>
         </div>
       ) : (
         <div className="grid gap-4">

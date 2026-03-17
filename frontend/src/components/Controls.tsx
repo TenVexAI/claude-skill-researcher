@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Pause, Play, Square, Send } from 'lucide-react'
 import { api } from '../api/client'
 
 interface Props {
@@ -31,14 +32,20 @@ export default function Controls({ status, iteration, maxIterations }: Props) {
         <div className="flex gap-2">
           {status === 'running' && (
             <button onClick={() => api.control.pause()}
-              className="px-3 py-1.5 bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 rounded text-sm transition-colors">Pause</button>
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 rounded text-sm transition-colors">
+              <Pause size={14} /> Pause
+            </button>
           )}
           {status === 'paused' && (
             <button onClick={() => api.control.resume()}
-              className="px-3 py-1.5 bg-green-600/20 text-green-400 hover:bg-green-600/30 rounded text-sm transition-colors">Resume</button>
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600/20 text-green-400 hover:bg-green-600/30 rounded text-sm transition-colors">
+              <Play size={14} /> Resume
+            </button>
           )}
           <button onClick={() => api.control.stop()}
-            className="px-3 py-1.5 bg-red-600/20 text-red-400 hover:bg-red-600/30 rounded text-sm transition-colors">Stop</button>
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 text-red-400 hover:bg-red-600/30 rounded text-sm transition-colors">
+            <Square size={14} /> Stop
+          </button>
         </div>
       </div>
       <div className="w-full h-1.5 bg-gray-800 rounded-full mb-4 overflow-hidden">
@@ -49,7 +56,9 @@ export default function Controls({ status, iteration, maxIterations }: Props) {
           placeholder="Add a hint to steer the research..."
           className="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-white placeholder-gray-500" />
         <button onClick={handleHint} disabled={!hint.trim()}
-          className="px-3 py-1.5 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 disabled:opacity-50 rounded text-sm transition-colors">Send</button>
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 disabled:opacity-50 rounded text-sm transition-colors">
+          <Send size={14} /> Send
+        </button>
       </div>
     </div>
   )
