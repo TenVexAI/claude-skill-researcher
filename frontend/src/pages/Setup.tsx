@@ -272,11 +272,6 @@ export default function Setup() {
                   <div className="w-20 relative">
                     <input type="number" value={c.weight} onChange={e => updateCriterion(i, 'weight', Number(e.target.value))} min={1} max={10}
                       className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white" />
-                    {totalWeight > 0 && (
-                      <span className="absolute -bottom-4 left-0 text-xs text-gray-600">
-                        {Math.round((c.weight / totalWeight) * 100)}%
-                      </span>
-                    )}
                   </div>
                   <input value={c.description} onChange={e => updateCriterion(i, 'description', e.target.value)} placeholder="What should the judge evaluate?"
                     className="flex-1 bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white" />
@@ -287,12 +282,6 @@ export default function Setup() {
               ))}
             </div>
 
-            {criteria.length > 0 && (
-              <p className="text-xs text-gray-600 mt-5">
-                Weights are relative: a criterion with weight 3 has {totalWeight > 0 ? `${Math.round((3 / totalWeight) * 100)}%` : '--'} influence
-                vs. weight 1 at {totalWeight > 0 ? `${Math.round((1 / totalWeight) * 100)}%` : '--'}.
-              </p>
-            )}
           </section>
 
           {/* Score Weights */}
