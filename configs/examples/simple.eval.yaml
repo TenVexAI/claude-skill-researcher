@@ -1,0 +1,25 @@
+# Example eval config for a simple coding skill
+test_cases:
+  - input: "Write a Python function that adds two numbers"
+    expected:
+      contains: ["def ", "return"]
+      regex: "def \\w+\\(.*\\):"
+  - input: "Write a hello world program in Python"
+    expected:
+      contains: ["print"]
+
+judge:
+  model: claude-sonnet-4-6
+  criteria:
+    - name: correctness
+      weight: 3
+      description: "Does the code actually work and produce the correct output?"
+    - name: clarity
+      weight: 2
+      description: "Is the code easy to read and understand?"
+    - name: best_practices
+      weight: 1
+      description: "Does it follow Python best practices?"
+
+test_weight: 0.5
+judge_weight: 0.5
