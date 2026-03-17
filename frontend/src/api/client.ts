@@ -36,4 +36,11 @@ export const api = {
     hint: (hint: string) =>
       request<any>('/control/hint', { method: 'POST', body: JSON.stringify({ hint }) }),
   },
+  settings: {
+    get: () => request<{ has_api_key: boolean; skill_store_path: string }>('/settings'),
+    setApiKey: (api_key: string) =>
+      request<{ status: string; has_api_key: boolean }>('/settings/api-key', {
+        method: 'POST', body: JSON.stringify({ api_key }),
+      }),
+  },
 }

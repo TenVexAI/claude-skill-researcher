@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
 from backend.db.ledger import Ledger
-from backend.routers import experiments, skills, research, control
+from backend.routers import experiments, skills, research, control, settings as settings_router
 
 _ledger: Ledger | None = None
 
@@ -35,6 +35,7 @@ app.include_router(experiments.router)
 app.include_router(skills.router)
 app.include_router(research.router)
 app.include_router(control.router)
+app.include_router(settings_router.router)
 
 
 @app.get("/health")
